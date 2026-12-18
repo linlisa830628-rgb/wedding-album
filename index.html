@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>婚紗相簿</title>
+<meta name="claude:search" content="像一本小書的婚紗照電子相簿：左右滑動翻頁，照片大小與位置錯落排列，旁邊配有短短的文字，串成麗江一天的故事。手機優先，暖米白紙張質感加襯線字體，部分頁面為直排文字。也可稱作婚紗照小冊、翻頁相簿、婚禮照片書。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@300;400;600&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#faf6f0;--ink:#2b2420;--mute:#8a7d72;--accent:#a3322c;--line:#e6ddd1;--desk:#d9d0c4;--mat:#fffdf9}
+@media (prefers-color-scheme:dark){:root{--paper:#1d1815;--ink:#f1e9df;--mute:#a69a8e;--accent:#d8645c;--line:#3a312b;--desk:#0e0b0a;--mat:#2a231f}}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{background:var(--desk);color:var(--ink);font-family:"Noto Serif TC","PingFang TC","Songti TC",serif;-webkit-font-smoothing:antialiased;display:flex;align-items:center;justify-content:center;overflow:hidden}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.pages{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+
+<style>
+.book{position:relative;width:100vw;height:100svh;background:var(--paper);overflow:hidden}
+@media (min-width:600px){.book{width:min(480px,92vw);height:min(860px,94svh);border-radius:6px;box-shadow:0 30px 60px rgba(0,0,0,.28),0 0 0 1px rgba(0,0,0,.06)}}
+.pages{display:flex;height:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:none;overscroll-behavior-x:contain}
+.pages::-webkit-scrollbar{display:none}
+.pg{flex:0 0 100%;min-width:0;height:100%;scroll-snap-align:start;scroll-snap-stop:always;position:relative;overflow:hidden}
+.pgn{position:absolute;bottom:max(12px,env(safe-area-inset-bottom));left:0;right:0;text-align:center;font-size:10px;letter-spacing:.3em;color:var(--mute);pointer-events:none;z-index:3}
+.full .pgn{color:rgba(255,255,255,.75)}
+.nb{position:absolute;top:0;bottom:0;width:18%;z-index:4;background:none;border:0;cursor:pointer;color:var(--ink);font-size:26px;opacity:0;transition:opacity .2s;font-family:inherit}
+.nb:hover{opacity:.55}.nb.l{left:0}.nb.r{right:0}
+@media (hover:none){.nb{display:none}}
+.bar{position:absolute;top:0;left:0;height:2px;background:var(--accent);width:0;z-index:5;transition:width .25s}
+.mu{position:absolute;top:max(14px,env(safe-area-inset-top));right:14px;z-index:6;width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.7);background:rgba(0,0,0,.28);color:#fff;font-size:17px;cursor:pointer;display:none;align-items:center;justify-content:center;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);font-family:inherit}
+.mu.show{display:flex}
+.mu.on{background:var(--accent);border-color:var(--accent);animation:spin 6s linear infinite}
+.mu.off::after{content:"";position:absolute;width:24px;height:1.5px;background:#fff;transform:rotate(-45deg)}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+<div class="book" id="book">
+  <div class="bar" id="bar"></div>
+  <audio id="bgm" src="music.mp3" loop preload="none"></audio>
+  <button class="mu" id="mu" aria-label="播放或暫停音樂">♪</button>
+  <div class="pages" id="pages"></div>
+  <button class="nb l" id="pv" aria-label="上一頁">‹</button>
+  <button class="nb r" id="nx" aria-label="下一頁">›</button>
+</div>
+
+<style>
+img{display:block}
+.cp,.txt p,.end p,.cover p{white-space:nowrap;text-wrap:balance}
+/* 封面 */
+.cover{color:#fff}
+.cover>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 70%}
+.cover::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,rgba(0,0,0,.55),rgba(0,0,0,0) 45%)}
+.cover .t{position:relative;z-index:2;text-align:center;padding:11svh 28px 0}
+.cover small{letter-spacing:.4em;font-size:12px;opacity:.9}
+.cover h1{font-weight:300;font-size:clamp(34px,10vw,52px);letter-spacing:.2em;margin:8px 0 10px}
+.cover p{font-size:14px;letter-spacing:.2em;line-height:2;opacity:.92}
+.cover .sw{position:absolute;z-index:2;bottom:max(34px,calc(env(safe-area-inset-bottom) + 20px));left:0;right:0;text-align:center;font-size:12px;letter-spacing:.35em;opacity:.9;line-height:1.8}
+.cover .sw b{font-weight:400;display:inline-block;animation:nudge 2s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateX(8px)}}
+/* 紙面底紋、細框、淡淡的大字，讓空白處不顯空 */
+.pg.sec{background-image:radial-gradient(120% 70% at 85% 0%,var(--tint),transparent 62%),radial-gradient(90% 55% at 0% 100%,var(--tint),transparent 65%)}
+.s0{--tint:rgba(163,50,44,.07)}.s1{--tint:rgba(70,110,150,.08)}.s2{--tint:rgba(90,130,90,.08)}.s3{--tint:rgba(215,150,60,.11)}
+.pg.sec:not(.full)::before{content:attr(data-w);position:absolute;z-index:0;font-size:min(78vw,380px);line-height:1;font-weight:600;color:var(--accent);opacity:.075;pointer-events:none;white-space:nowrap}
+.pg.w1::before{right:-9%;top:30%}.pg.w2::before{left:-9%;bottom:4%}
+.pg.sec:not(.full)::after{content:"";position:absolute;inset:11px;border:1px solid var(--line);pointer-events:none;z-index:0}
+.lab{position:absolute;z-index:2;top:22px;left:24px;right:24px;display:flex;justify-content:space-between;font-size:10px;letter-spacing:.35em;color:var(--mute);pointer-events:none}
+.full .lab{color:rgba(255,255,255,.8)}
+.pgn{bottom:max(22px,env(safe-area-inset-bottom))}
+.full .pgn{bottom:max(14px,env(safe-area-inset-bottom))}
+.pg>*{position:relative;z-index:1}
+.pg>img,.pg>.lab,.pg>.pgn{position:absolute}
+.full>img{z-index:0}
+/* 文字頁 */
+.txt{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 34px}
+.txt small{font-size:12px;letter-spacing:.6em;color:var(--accent);margin-right:-.6em}
+.txt .big{font-size:min(22vw,100px);font-weight:200;letter-spacing:.2em;margin-right:-.2em;line-height:1.2;margin-top:10px;color:var(--ink)}
+.txt hr{width:34px;border:0;border-top:1px solid var(--accent);margin:20px 0 22px}
+.txt p{font-size:20px;font-weight:300;letter-spacing:.35em;line-height:2.3;margin-right:-.35em}
+.orn{display:flex;align-items:center;gap:10px;color:var(--accent);opacity:.7;font-size:9px;margin-top:26px}
+.orn::before,.orn::after{content:"";width:40px;border-top:1px solid currentColor}
+/* 滿版照片 */
+.full>img{inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .5s}
+.full>img.ok{opacity:1}
+.full::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(0,0,0,.6),rgba(0,0,0,0) 40%);z-index:1}
+.full .cp{position:absolute;z-index:2;left:26px;right:26px;bottom:max(46px,calc(env(safe-area-inset-bottom) + 34px));color:#fff;font-size:15px;letter-spacing:.3em;line-height:2;text-shadow:0 1px 8px rgba(0,0,0,.4)}
+.full .cp::before{content:"";display:block;width:26px;border-top:1px solid #fff;margin-bottom:12px;opacity:.85}
+.full .lab{z-index:3}
+/* 單張，偏左或偏右（放大） */
+.solo{display:flex;flex-direction:column;justify-content:center;gap:16px;padding:8svh 5% 9svh}
+.solo.l{align-items:flex-start}.solo.r{align-items:flex-end}
+.fr{background:var(--mat);padding:7px;box-shadow:0 10px 26px rgba(0,0,0,.16);max-width:100%;line-height:0}
+.fr img{max-width:100%;height:auto;opacity:0;transition:opacity .5s}
+.fr img.ok{opacity:1}
+.solo .fr{transform:rotate(-.8deg)}
+.solo.r .fr{transform:rotate(.8deg)}
+.solo .fr img{max-height:68svh;width:auto}
+.deco{font-size:min(24vw,108px);font-weight:200;letter-spacing:.14em;color:transparent;-webkit-text-stroke:1px var(--accent);opacity:.4;line-height:1;margin:0 4px 6px}
+.solo.r .deco{align-self:flex-end}
+.solo .cp{font-size:14px;letter-spacing:.3em;line-height:2;color:var(--ink);padding:0 4px}
+.solo.l .cp{border-left:1px solid var(--accent);padding-left:12px;margin-left:4px}
+.solo.r .cp{border-right:1px solid var(--accent);padding-right:12px;margin-right:4px;text-align:right}
+/* 雙張，錯落＋直排文字（放大、上下略為交疊） */
+.pair{display:flex;flex-direction:column;justify-content:center;padding:7svh 4% 8svh}
+.pr{display:flex;align-items:flex-start;gap:12px}
+.pr.a{justify-content:flex-start}
+.pr.b{justify-content:flex-end;margin-top:-2svh}
+.pr.a .fr{transform:rotate(-1.2deg)}
+.pr.b .fr{transform:rotate(1.2deg)}
+.pr .fr img{max-height:41svh;max-width:calc(100vw*.92 - 56px);width:auto}
+@media (min-width:600px){.pr .fr img{max-width:360px}}
+.pr .cp{writing-mode:vertical-rl;font-size:13px;letter-spacing:.3em;line-height:1.9;color:var(--ink);max-height:35svh;padding-top:8px;border-top:1px solid var(--accent);margin-top:4px;white-space:nowrap}
+.pr.b .cp{order:-1}
+/* 結尾 */
+.end{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 30px}
+.end small{letter-spacing:.4em;font-size:11px;color:var(--mute)}
+.end h2{font-weight:300;font-size:34px;letter-spacing:.2em;margin:14px 0 10px;color:var(--accent)}
+.end p{font-size:14px;letter-spacing:.14em;line-height:2.1}
+.end button{margin-top:34px;background:none;border:1px solid var(--accent);color:var(--accent);padding:9px 26px;border-radius:999px;font-family:inherit;font-size:13px;letter-spacing:.25em;cursor:pointer}
+</style>
+
+<script>
+/* 照片寬高（用來預留版面） */
+const D={red01:[1180,1800],red02:[1800,1243],red03:[1800,1200],red04:[1200,1800],red05:[1159,1800],red06:[1159,1800],red07:[1800,1200],red08:[1200,1800],
+black01:[1200,1800],black02:[1200,1800],black03:[1800,1218],black04:[1800,1200],black05:[1200,1800],black06:[1800,1244],black07:[1115,1800],black08:[1800,1200],
+white01:[1170,1800],white02:[1800,1241],white03:[1200,1800],white04:[1180,1800],white05:[1800,1200],white06:[1166,1800],white07:[1800,1270],white08:[1200,1800],
+green01:[1200,1800],green02:[1800,1200],green03:[1200,1800],green04:[1200,1800],green05:[1800,1250],green06:[1800,1200],green07:[1800,1200],green08:[1200,1800],green09:[1183,1800]};
+
+/* ===== 故事與文字都在這裡，想改字直接改這份清單 ===== */
+const S=[
+ {t:"text",s:"上 午",l:["紅色院落"]},
+
+ {t:"full",i:"red01",c:"囍字門前"},
+ {t:"pair",a:["red02","紅毯"],b:["red05","門廊"]},
+ {t:"solo",i:"red04",c:"橘牆",side:"r"},
+ {t:"pair",a:["red06","傘影"],b:["red07","堂前"]},
+ {t:"pair",a:["red03","並行"],b:["red08","側顏"]},
+
+ {t:"text",s:"中 午",l:["雪山腳下"]},
+ {t:"full",i:"black01",c:"策馬"},
+ {t:"pair",a:["black05","牽馬"],b:["black03","遠山"]},
+ {t:"solo",i:"black04",c:"並轡",side:"l"},
+ {t:"pair",a:["black02","紅玫瑰"],b:["black08","靠近"]},
+ {t:"pair",a:["black06","湖光"],b:["black07","裙擺"]},
+
+ {t:"text",s:"午 後",l:["白色森林"]},
+ {t:"full",i:"white01",c:"花拱"},
+ {t:"pair",a:["white02","執手"],b:["white03","輕紗"]},
+ {t:"solo",i:"white04",c:"靜立",side:"r"},
+ {t:"pair",a:["white05","揮手"],b:["white06","花瓣"]},
+ {t:"pair",a:["white07","撒花"],b:["white08","紗與花"]},
+
+ {t:"text",s:"傍 晚",l:["草地，夕陽"]},
+ {t:"full",i:"green08",c:"日落"},
+ {t:"pair",a:["green03","樹下"],b:["green04","池畔"]},
+ {t:"pair",a:["green05","溪邊"],b:["green06","同行"]},
+ {t:"solo",i:"green07",c:"風起",side:"l"},
+ {t:"pair",a:["green02","山丘"],b:["green09","前行"]},
+
+ {t:"end"}
+];
+
+const pages=document.getElementById("pages"),pg=[];
+function img(k,alt){const d=D[k];return '<img data-src="'+k+'.jpg" width="'+d[0]+'" height="'+d[1]+'" alt="'+alt+'">'}
+function add(html,cls){const d=document.createElement("div");d.className="pg "+cls;d.innerHTML=html;pages.appendChild(d);pg.push(d)}
+
+add('<img src="green01.jpg" alt="兩人在草坡上揮手，背景是雪山"><div class="t"><small>PRE-WEDDING</small><h1>婚紗相簿</h1><p>麗江 · 2026 冬<br>2027.03.13 婚禮見</p></div><div class="sw"><b>向左滑動翻頁 →</b><span id="mh" style="display:none"><br>點右上角 ♪ 播放音樂</span></div>',"cover");
+
+const SEC=[["上午","晨","AM"],["中午","山","NOON"],["午後","林","PM"],["傍晚","暮","DUSK"]];
+let sec=-1,wi=0;
+function pageAttrs(el){if(sec<0)return;el.classList.add("sec","s"+sec,wi%2?"w1":"w2");el.dataset.w=SEC[sec][1];const l=document.createElement("div");l.className="lab";l.innerHTML="<span>"+SEC[sec][2]+"</span><span>"+SEC[sec][0]+" · 麗江</span>";el.appendChild(l)}
+S.forEach(p=>{
+  if(p.t==="text")sec++;
+  wi++;
+  if(p.t==="text")add('<small>'+SEC[sec][2]+'</small><div class="big">'+SEC[sec][0]+'</div><hr><p>'+p.l.join("<br>")+'</p><div class="orn">◆</div>',"txt");
+  else if(p.t==="full")add(img(p.i,p.c)+'<div class="cp">'+p.c+'</div>',"full");
+  else if(p.t==="solo")add((D[p.i][0]>D[p.i][1]?'<div class="deco">'+SEC[sec][2]+'</div>':'')+'<div class="fr">'+img(p.i,p.c)+'</div><div class="cp">'+p.c+'</div>',"solo "+(p.side==="r"?"r":"l"));
+  else if(p.t==="pair")add('<div class="pr a"><div class="fr">'+img(p.a[0],p.a[1])+'</div><div class="cp">'+p.a[1]+'</div></div><div class="pr b"><div class="fr">'+img(p.b[0],p.b[1])+'</div><div class="cp">'+p.b[1]+'</div></div>',"pair");
+  if(p.t!=="end"){pageAttrs(pg[pg.length-1])}
+  else if(p.t==="end")add('<small>THE END</small><h2>2027 · 03 · 13</h2><p>台南安平<br>福爾摩沙遊艇酒店<br>誠摯邀請您蒞臨</p><button id="again">回到封面</button>',"end");
+});
+pg.forEach((p,i)=>{const n=document.createElement("div");n.className="pgn";if(i>0)n.textContent=String(i+1).padStart(2,"0");p.appendChild(n)});
+
+const book=document.getElementById("book"),bar=document.getElementById("bar");
+let cur=0;
+function go(i,smooth){i=Math.max(0,Math.min(pg.length-1,i));pages.scrollTo({left:i*pages.clientWidth,behavior:smooth===false?"auto":"smooth"})}
+function load(i){for(let k=i-2;k<=i+3;k++){const p=pg[k];if(!p)continue;p.querySelectorAll("img[data-src]").forEach(im=>{im.src=im.dataset.src;im.removeAttribute("data-src");im.onload=()=>im.classList.add("ok");if(im.complete)im.classList.add("ok")})}}
+function sync(){const w=pages.clientWidth||1;const i=Math.round(pages.scrollLeft/w);if(i!==cur||!bar.style.width){cur=i;load(cur)}bar.style.width=(pg.length>1?cur/(pg.length-1)*100:0)+"%"}
+pages.addEventListener("scroll",()=>{requestAnimationFrame(sync)},{passive:true});
+addEventListener("resize",()=>go(cur,false));
+document.getElementById("pv").onclick=()=>go(cur-1);
+document.getElementById("nx").onclick=()=>go(cur+1);
+addEventListener("keydown",e=>{if(e.key==="ArrowRight"||e.key==="PageDown")go(cur+1);if(e.key==="ArrowLeft"||e.key==="PageUp")go(cur-1);if(e.key==="Home")go(0);if(e.key==="End")go(pg.length-1)});
+const ag=document.getElementById("again");if(ag)ag.onclick=()=>go(0);
+pages.addEventListener("click",e=>{if(e.target.closest("a,button"))return;if(matchMedia("(hover:hover)").matches){const r=book.getBoundingClientRect();go(cur+(e.clientX<r.left+r.width/2?-1:1))}});
+load(0);sync();
+/* 背景音樂：有 music.mp3 才顯示按鈕；手機需要點一下才能播放 */
+const bgm=document.getElementById("bgm"),mu=document.getElementById("mu");
+fetch("music.mp3",{method:"HEAD"}).then(r=>{if(r.ok){mu.classList.add("show","off");document.getElementById("mh").style.display=""}}).catch(()=>{});
+mu.onclick=e=>{e.stopPropagation();if(bgm.paused){bgm.volume=.6;bgm.play().then(()=>{mu.classList.add("on");mu.classList.remove("off")}).catch(()=>{})}else{bgm.pause();mu.classList.remove("on");mu.classList.add("off")}};
+</script>
+</body>
+</html>
